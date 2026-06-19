@@ -1,0 +1,126 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: async-job-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-async_jobs}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - async-job-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: async-job-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - async-job-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: async-job-api
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - async-job-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cron-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.cron
+    container_name: async-job-cron
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: ${DATABASE_URL}
+      CRON_INTERVAL_MS: ${CRON_INTERVAL_MS:-10000}
+      ENABLE_ADVISORY_LOCK: ${ENABLE_ADVISORY_LOCK:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - async-job-network
+
+  queue-worker-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: async-job-queue-worker-1
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - async-job-network
+
+  queue-worker-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: async-job-queue-worker-2
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - async-job-network
+
+volumes:
+  postgres_data:
+
+networks:
+  async-job-network:
+    driver: bridge
