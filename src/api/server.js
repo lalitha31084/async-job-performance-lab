@@ -3,25 +3,27 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../db/connection');
 const { Queue } = require('bullmq');
-const redis = require('redis');
+const { createBullBoard } = require('@bull-board/api');
+const { BullMQAdapter } = require('@bull-board/api/bullMQAdapter');
+const { ExpressAdapter } = require('@bull-board/express');
 
 const app = express();
 app.use(express.json());
-
-// Initialize Redis client for queue
-const redisClient = redis.createClient({
-  url: process.env.REDIS_URL || 'redis://localhost:6379',
-});
-
-redisClient.on('error', (err) => {
-  console.error('Redis client error', err);
-});
 
 const exportQueue = new Queue('export-jobs', {
   connection: {
     url: process.env.REDIS_URL || 'redis://localhost:6379',
   },
 });
+
+// BullBoard dashboard for real-time job monitoring
+const serverAdapter = new ExpressAdapter();
+serverAdapter.setBasePath('/admin/queues');
+createBullBoard({
+  queues: [new BullMQAdapter(exportQueue)],
+  serverAdapter,
+});
+app.use('/admin/queues', serverAdapter.getRouter());
 
 // Health check endpoint
 app.get('/health', async (req, res) => {
@@ -61,7 +63,7 @@ app.post('/api/export', async (req, res) => {
       await exportQueue.add(
         'export-job',
         { jobId, user_id },
-        { priority, attempts: 3, backoff: { type: 'exponential', delay: 5000 } }
+        { priority, attempts: 4, backoff: { type: 'exponential', delay: 5000 } }
       );
     }
 

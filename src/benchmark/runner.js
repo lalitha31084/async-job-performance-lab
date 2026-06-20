@@ -236,15 +236,21 @@ async function runBenchmark() {
       },
     };
 
-    // Ensure output directory exists
+    // Ensure output directories exist
     const outputDir = path.join(__dirname, '../../output');
     if (!fs.existsSync(outputDir)) {
       fs.mkdirSync(outputDir, { recursive: true });
     }
+    const benchDir = path.join(__dirname, '../../benchmarking');
+    if (!fs.existsSync(benchDir)) {
+      fs.mkdirSync(benchDir, { recursive: true });
+    }
 
-    // Write results to file
+    // Write results to both locations
     const outputPath = path.join(outputDir, 'benchmarking.json');
     fs.writeFileSync(outputPath, JSON.stringify(results, null, 2));
+    const benchResultsPath = path.join(benchDir, 'results.json');
+    fs.writeFileSync(benchResultsPath, JSON.stringify(results, null, 2));
 
     console.log(`\n========== BENCHMARK COMPLETE ==========`);
     console.log(`Results written to: ${outputPath}`);

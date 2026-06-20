@@ -77,8 +77,8 @@ async function processExportJob(job) {
 
     const attempts = result.rows[0]?.attempts || 0;
 
-    if (attempts >= 3) {
-      // Max retries reached, mark as FAILED
+    if (attempts >= 4) {
+      // Max retries (3) reached, mark as FAILED
       console.log(`[${WORKER_ID}] Job ${jobId} failed after ${attempts} attempts`);
       await pool.query(
         `UPDATE jobs SET status = $1, updated_at = NOW() WHERE id = $2`,

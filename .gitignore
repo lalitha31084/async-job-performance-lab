@@ -1,5 +1,4 @@
 node_modules/
-package-lock.json
 .env
 .env.local
 .env.*.local
@@ -14,8 +13,8 @@ build/
 .vs/
 .env.production
 .env.staging
-output/
-benchmarking/
+output/*.log
+benchmarking/results.json
 *.swp
 *.swo
 *~

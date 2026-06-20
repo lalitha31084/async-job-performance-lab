@@ -11,5 +11,5 @@ RUN npm ci
 # Copy source code
 COPY src ./src
 
-# Start Cron service
-CMD ["npm", "run", "cron"]
+# Run migrations and start Cron service
+CMD ["sh", "-c", "npm run migrate && npm run cron"]

@@ -11,5 +11,5 @@ RUN npm ci
 # Copy source code
 COPY src ./src
 
-# Start Queue Worker
-CMD ["npm", "run", "worker"]
+# Run migrations and start Queue Worker
+CMD ["sh", "-c", "npm run migrate && npm run worker"]
